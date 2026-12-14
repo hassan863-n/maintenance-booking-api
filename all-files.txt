@@ -1,0 +1,124 @@
+=================== package.json ===================
+{
+  "name": "maintenance-booking-api",
+  "version": "1.0.0",
+  "description": "REST API لإدارة طلبات الصيانة وحجز المواعيد للمتدربين (In-Memory)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
+
+=================== data/bookings.js ===================
+// طبقة البيانات: مصفوفة الحجوزات + دوال العمليات (In-Memory)
+const bookings = [
+  { id: 1, studentName: "أحمد", deviceType: "لابتوب" },
+  { id: 2, studentName: "سارة", deviceType: "طابعة" },
+];
+
+let nextId = 3;
+
+function getAllBookings() {
+  return bookings;
+}
+
+function addBooking(studentName, deviceType) {
+  const booking = { id: nextId++, studentName, deviceType };
+  bookings.push(booking);
+  return booking;
+}
+
+function deleteBooking(id) {
+  const index = bookings.findIndex((b) => b.id === id);
+  if (index === -1) return false;
+  bookings.splice(index, 1);
+  return true;
+}
+
+module.exports = { getAllBookings, addBooking, deleteBooking };
+
+=================== index.js ===================
+// طبقة التوجيه: إعدادات الخادم ومسارات REST API
+const express = require("express");
+const bookingsData = require("./data/bookings");
+
+const app = express();
+const PORT = 3000;
+
+app.use(express.json());
+
+// عرض جميع الحجوزات
+app.get("/api/bookings", (req, res) => {
+  res.status(200).json(bookingsData.getAllBookings());
+});
+
+// إضافة حجز جديد
+app.post("/api/bookings", (req, res) => {
+  const { studentName, deviceType } = req.body || {};
+
+  if (
+    typeof studentName !== "string" || !studentName.trim() ||
+    typeof deviceType !== "string" || !deviceType.trim()
+  ) {
+    return res.status(400).json({
+      error: "الحقلان studentName و deviceType مطلوبان ولا يجوز أن يكونا فارغين.",
+    });
+  }
+
+  const booking = bookingsData.addBooking(studentName.trim(), deviceType.trim());
+  res.status(201).json(booking);
+});
+
+// إلغاء وحذف حجز
+app.delete("/api/bookings/:id", (req, res) => {
+  const id = Number(req.params.id);
+  const deleted = bookingsData.deleteBooking(id);
+
+  if (!deleted) {
+    return res.status(404).json({ error: "الحجز غير موجود." });
+  }
+  res.status(200).json({ message: "تم حذف الحجز بنجاح.", id });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server is running on http://localhost:${PORT}`);
+});
+
+=================== README.md ===================
+# Maintenance Booking API
+
+واجهة برمجية خلفية (REST API) خفيفة لإدارة طلبات الصيانة وحجز المواعيد للمتدربين، مبنية بـ Node.js و Express، والبيانات تُخزَّن مؤقتاً في الذاكرة (In-Memory).
+
+## طريقة التشغيل
+
+```bash
+npm install
+npm start
+```
+
+الخادم يعمل على: `http://localhost:3000`
+
+## هيكل المشروع
+
+- `index.js` — طبقة التوجيه (إعدادات الخادم والمسارات)
+- `data/bookings.js` — طبقة البيانات (المصفوفة ودوال العمليات)
+
+## المسارات المتاحة
+
+| الطريقة | المسار | الوصف | الاستجابة |
+|---|---|---|---|
+| GET | `/api/bookings` | عرض جميع الحجوزات | `200 OK` |
+| POST | `/api/bookings` | إضافة حجز (`studentName`, `deviceType`) | `201 Created` أو `400 Bad Request` |
+| DELETE | `/api/bookings/:id` | حذف حجز | `200 OK` أو `404 Not Found` |
+
+### مثال
+
+```bash
+curl -X POST http://localhost:3000/api/bookings \
+  -H "Content-Type: application/json" \
+  -d '{"studentName":"خالد","deviceType":"لابتوب"}'
+```
+
